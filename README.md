@@ -1,18 +1,224 @@
-# Canonrig
+﻿# Canonrig 0.3.0
 
-CANONRIG 是一个离线、确定性的治理脚手架评估与持续优化基线。它把真实冷导出治理工作区建模为 **Case**，按 **Zone** 中稳定 ID 的规则评估；用隔离 **Mutation** 验证规则能否抓住反例；再以冻结样本、硬门禁、突变 kill rate 与不可退化政策决定候选是否可 **Promotion**。
+Canonrig 是一个离线、确定性的治理脚手架评估与持续优化基线。它把治理工作区冷导出的样本建模为 Case，按稳定 ID 的规则评估；用隔离 Mutation 检查规则能否抓住反例；再以冻结样本、硬门禁、突变 kill rate 与不可退化政策决定候选是否可以 Promotion。
 
-它不是神经网络训练，不训练权重、不调用 LLM、不联网，也不会自动修改 Portable Workspace Framework 或任何样本。首版仅进化规则、模板和评估器的离线闭环。
+## 定位与非目标
 
-```console
+适合用于：
+
+- 从治理工作区冷导出中建立可复查的 case、manifest、规则和证据；
+- 在本地重复执行评估、突变、报告和晋升判断；
+- 用 0.3.0 的 fixture-only workflow 检查合同字段、状态流转、输出 schema 和 journal 完整性。
+
+明确的非目标：
+
+- 不训练神经网络或模型权重，不调用 LLM，不联网；
+- 不是真实 MCP client，不连接 MCP server，也不是通用 DAG 编排器；workflow runner 只按文件中 `steps` 的顺序执行 fixture；
+- 不自动修改 Portable Workspace Framework、源快照、case 或其他项目；
+- 不提供生产认证、部署、容量保证或安全绝对保证。
+
+`PASS` 只表示已执行层级的本地证据通过。真实 provider/MCP、GUI、容量、部署和生产仍须单独取证。
+
+## 安装与源码运行
+
+要求 Python `>=3.10`，运行时依赖为空。
+
+从源码直接运行（仓库根目录）：
+
+```powershell
+# PowerShell
+$env:PYTHONPATH="src"
+python -m canonrig --help
+```
+
+```sh
+# POSIX shell
+export PYTHONPATH=src
+python3 -m canonrig --help
+```
+
+也可以安装本地项目，安装后使用 `canonrig` 命令：
+
+```sh
+python -m pip install -e .
+canonrig --help
+```
+
+源码 checkout 的 `sitecustomize.py` 会帮助从仓库根目录导入 `src` 布局；显式设置 `PYTHONPATH` 最清楚，也适合复制到其他 shell。项目没有额外运行时依赖。
+
+## 五个 workflow 命令
+
+下面五个命令都以仓库自带的只读 fixture 为输入。它们不会覆盖 tracked examples：输出写到临时目录；工作流文件只读。PowerShell 和 POSIX 的临时目录变量写法不同，先分别设置：
+
+```powershell
+# PowerShell
+$work = Join-Path ([System.IO.Path]::GetTempPath()) ("canonrig-" + [guid]::NewGuid().ToString("N"))
+New-Item -ItemType Directory -Path $work | Out-Null
+$case = "examples/issue-triage.workflow.json"
+```
+
+```sh
+# POSIX shell
+work="$(mktemp -d "${TMPDIR:-/tmp}/canonrig-XXXXXX")"
+case="examples/issue-triage.workflow.json"
+```
+
+1. **validate：检查工作流结构与字段**
+
+```powershell
+python -m canonrig workflow validate $case
+```
+
+```sh
+python3 -m canonrig workflow validate "$case"
+```
+
+预期 JSON 中有 `"status":"PASS"`、`"state":"VALIDATED"`。它检查 `canonrig.workflow/v1`、`DRAFT` 初始状态、step 必填字段、side effect、重试/idempotent 关系、输入 schema 和凭据字段。
+
+2. **run：顺序执行 fixture 并写新的 append-only journal**
+
+```powershell
+python -m canonrig workflow run $case --journal (Join-Path $work "run.jsonl")
+```
+
+```sh
+python3 -m canonrig workflow run "$case" --journal "$work/run.jsonl"
+```
+
+只读 fixture 的预期结果是 `SUCCEEDED`，且 `side_effect` 为 `none`。journal 目标必须不存在；若目标已存在，命令拒绝覆盖。`--write-scope --no-dry-run` 只影响声明为 `reversible-write` 的 fixture 门禁，见下文。
+
+3. **replay：校验 journal 并重放摘要**
+
+```powershell
+python -m canonrig workflow replay (Join-Path $work "run.jsonl")
+```
+
+```sh
+python3 -m canonrig workflow replay "$work/run.jsonl"
+```
+
+预期 `final_state` 为 `SUCCEEDED`。replay 会检查顺序、workflow correlation、run id、状态迁移、每条事件的 digest 以及 `prev_digest` 链；篡改、重排或截断都会返回错误。
+
+4. **mutate：运行预设 workflow 反例并输出 mutation summary**
+
+```powershell
+python -m canonrig workflow mutate $case --output (Join-Path $work "mutations.json")
+```
+
+```sh
+python3 -m canonrig workflow mutate "$case" --output "$work/mutations.json"
+```
+
+预设反例包括缺输入、坏输出、拒绝 scope、超时、非幂等重试、UNKNOWN 状态、非法迁移和 postcondition mismatch。输出是 JSON summary，不会修改输入 workflow。
+
+5. **promote：按 workflow mutation 门槛作决定**
+
+```powershell
+python -m canonrig workflow promote (Join-Path $work "mutations.json")
+Remove-Item -Recurse -Force $work
+```
+
+```sh
+python3 -m canonrig workflow promote "$work/mutations.json"
+rm -rf "$work"
+```
+
+当前实现要求 mutation 集合完整且一致、baseline 为 `SUCCEEDED`、四个关键 mutation 全部 kill，并且总体 kill rate `>=90%`；满足时输出 `"decision":"ACCEPT"`。Promotion 只返回决定，`side_effect` 为 `none`，不会写回规则或项目。
+
+命令错误会写入 stderr，例如输入不存在、JSON 无法解析、schema 不匹配、journal 已存在或 journal 被篡改时会出现 `CANONRIG ERROR: ...`，CLI 退出码为 `2`。成功命令退出码为 `0`。
+
+## Fixture runner 的确切语义
+
+runner 读取一个 JSON workflow，先调用同一套结构校验，再把 step 按数组顺序逐个执行。每个 step 的结果来自 `fixture.output`；`fixture.error`、`fixture.timeout` 以及 mutation fault 可以让该 step 失败。它不发现依赖、不并行、不调用外部工具、不发送网络请求，也不是真实 MCP client。
+
+工作流头部必须包含 `schema_version`、`id`、`initial_state`、`steps`、`claims_boundary`；实际校验要求 `schema_version` 为 `canonrig.workflow/v1`，`initial_state` 为 `DRAFT`，且不允许未知顶层字段。每个 step 必须包含 `id`、`tool`、`tool_version`、`input_schema`、`output_schema`、`side_effect`、`scope`、`idempotent`、`retry`、`input`、`fixture`；step id 不能重复。
+
+状态序列由 runner 记录为：`DRAFT -> VALIDATED -> READY -> RUNNING -> SUCCEEDED`。失败终态为 `FAILED`；写 scope 未满足时为 `BLOCKED`。状态集合还包括 `UNKNOWN` 作为字段语义中的不可接受状态：step 标为 `UNKNOWN` 会被拒绝，不能晋级为 PASS。
+
+`side_effect` 只能是 `read`、`reversible-write` 或 `irreversible`。`irreversible` 在 fixture runner 中直接拒绝。当前所谓可逆写只表示 fixture 返回中的 `side_effect` 标记与 scope/dry-run 门禁；实现没有外部写入能力，不能据此推断 MCP、文件、数据库或业务系统发生写入。
+
+## 合同字段与模板对应
+
+建议从模板复制后填写，未知事实保留 `UNKNOWN`，未执行保留 `NOT-RUN`：
+
+- [`templates/MCP-SERVER.md`](templates/MCP-SERVER.md)：server id/version、抽象 transport、tool contract 引用、scope、授权来源、redaction、claims boundary 和 collection status。不得填真实 endpoint 或凭据。
+- [`templates/TOOL-CONTRACT.json`](templates/TOOL-CONTRACT.json)：`server`、`tool`、`input_schema`、`output_schema`、`side_effect`、`scope`、`timeout_ms`、`retry`、`idempotent`、`preconditions`、`postconditions`、`redaction`、`authorization`、`claims_boundary`。
+- [`templates/WORKFLOW-CASE.json`](templates/WORKFLOW-CASE.json)：workflow 头部、按顺序的 steps、输入/输出 schema、fixture、side effect、scope、幂等性、重试和 claims boundary。模板的 `state: UNKNOWN` 是待填写占位；运行前必须改成可接受的已知状态。
+- [`templates/ENVIRONMENT-PROFILE.md`](templates/ENVIRONMENT-PROFILE.md)：只记录最小环境事实、授权边界、命令和分层证据；它不授予扫描、写入、外发、提交或发布权限。
+
+对应 JSON Schema 文件位于 [`schemas/`](schemas/)：`workflow-case.schema.json`、`tool-contract.schema.json`、`event.schema.json`、`workflow-run.schema.json`。运行时 schema 校验只实现一个有限子集：`type`、`required`、`properties`、`enum`、`const`、`items`、`additionalProperties`。不要把 `$ref`、`oneOf`、`minItems` 等 schema 语言能力当成 runner 已实现能力；schema 文件中的其他关键字不会自动扩展运行时校验。
+
+## 状态机、journal hash 链与 replay
+
+每条 JSONL event 包含 `seq`、`correlation_id`、`run_id`、`step_id`、`tool`、`tool_version`、`input_digest`、`kind`、`state`、`result`、`error`、`prev_digest` 和 `digest`。`digest` 是规范化 JSON 事件（去掉自身 digest）后的 SHA-256；后一条事件的 `prev_digest` 指向前一条 digest。replay 逐行校验这些值、状态迁移和终态事件，因此 journal 既是追加记录，也是可检测篡改和截断的本地证据。
+
+journal 是 append-only：runner 只接受不存在的目标路径，不覆盖现有文件。replay 也会拒绝空 journal、缺少终态、非法迁移、关联 ID 不一致、摘要链不一致和结果中的凭据字段。
+
+## scope、dry-run 与副作用限制
+
+默认 `workflow run` 是 dry-run。含 `reversible-write` step 时，默认会得到 `BLOCKED`；必须同时声明 `--write-scope` 并使用 `--no-dry-run` 才能进入执行阶段。该开关只解除 runner 对 fixture 声明的门禁，不连接外部服务、不授予系统权限，也不代表实际写入已发生。
+
+`read` fixture 可在默认 dry-run 下运行；`irreversible` 永远被拒绝。输入 key 含 `secret`、`token`、`password`、`api_key`、`credential` 或 `authorization` 等凭据形状时会被拒绝。结果中的同类字段也会让 replay 失败。请只记录最小脱敏事实；不要把 endpoint、账号、访问令牌、私钥、个人目录、客户数据或完整内部配置放入 workflow、journal、模板和报告。
+
+## 旧 governance CLI：Case 评估流程
+
+0.3.0 仍保留原有 manifest CLI。以下命令使用仓库已有 case，并把生成物放在临时目录；也可以把相对路径改为自己的冷导出 case。冷导出应先脱离活动项目和 local binding，再固定源 SHA-256、required files/sections/tasks/routes/status、forbidden patterns 与 expected mutations。
+
+```powershell
+$legacy = Join-Path ([System.IO.Path]::GetTempPath()) ("canonrig-legacy-" + [guid]::NewGuid().ToString("N"))
+New-Item -ItemType Directory -Path $legacy | Out-Null
 python -m canonrig validate cases/media-crossmodal/manifest.json
-python -m canonrig evaluate cases/media-crossmodal/manifest.json --output examples/baseline.json
-python -m canonrig mutate cases/media-crossmodal/manifest.json --output examples/mutations
-python -m canonrig promote examples/baseline.json examples/candidate.json --policy policy/default-policy.json --output examples/promotion.json
-python -m canonrig report examples/baseline.json --output examples/baseline.md
+python -m canonrig evaluate cases/media-crossmodal/manifest.json --output (Join-Path $legacy "baseline.json")
+python -m canonrig mutate cases/media-crossmodal/manifest.json --output (Join-Path $legacy "mutations")
+python -m canonrig promote examples/baseline-with-mutations.json examples/candidate.json --policy policy/default-policy.json --output (Join-Path $legacy "promotion.json")
+python -m canonrig report (Join-Path $legacy "baseline.json") --output (Join-Path $legacy "baseline.md")
+Remove-Item -Recurse -Force $legacy
+```
+
+POSIX 临时目录写法示例：
+
+```sh
+legacy="$(mktemp -d "${TMPDIR:-/tmp}/canonrig-legacy-XXXXXX")"
+python3 -m canonrig validate cases/media-crossmodal/manifest.json
+python3 -m canonrig evaluate cases/media-crossmodal/manifest.json --output "$legacy/baseline.json"
+python3 -m canonrig mutate cases/media-crossmodal/manifest.json --output "$legacy/mutations"
+python3 -m canonrig promote examples/baseline-with-mutations.json examples/candidate.json --policy policy/default-policy.json --output "$legacy/promotion.json"
+python3 -m canonrig report "$legacy/baseline.json" --output "$legacy/baseline.md"
+rm -rf "$legacy"
+```
+
+`promote` 是决定生成器：默认 policy 要求候选状态和 hard gates 通过、score 不低于 `90`、不低于 baseline，且 mutation kill rate 不低于 `1.0`；规则回归也会拒绝。它只生成 decision，不自动写回。
+
+## 收集数据与隐私
+
+收集表和 workflow 只应保留完成当前验收所需的最小、脱敏信息。未知就写 `UNKNOWN`，没有执行就写 `NOT-RUN`；不要根据示例、旧会话或当前机器猜测。分享前检查真实路径、内部 URL、账号、endpoint、secret、token、password、API key、私钥和客户资料，并将这些内容从 journal/result、环境档案、合同和报告中排除。
+
+`docs/SECURITY.md` 还记录了冷导出 ZIP 的路径、重复成员、加密成员、symlink、解压上限及 local binding 等拒绝规则。它描述当前实现边界，不等于生产安全认证。
+
+## 验收、证据与边界
+
+完整本地验收入口：
+
+```sh
 python scripts/verify.py
 ```
 
-源码使用 `src/` 布局；仓库内 `sitecustomize.py` 只为源码 checkout 将 `src` 加入模块搜索路径，冷包不需要安装依赖。可复制环境档案见 `templates/ENVIRONMENT-PROFILE.md`，隔离冷启动验证为 `python scripts/partition_selftest.py`。只记录最小脱敏信息，未知事实保留 `UNKNOWN`。
+本工作副本最近一次 `python scripts/verify.py` 的结果是：`PASS`，Python 3.11.9；61 tests，60 pass、1 skip（平台 symlink 不可用）；9 个 zone 全 PASS、score 100、mutation 9/9、promotion `ACCEPT`；workflow fixture `SUCCEEDED`，replay `SUCCEEDED`，workflow mutation kill `8/8`，workflow promotion `ACCEPT`。`verify.py` 会在运行时生成或刷新 `evidence/final-acceptance.json` 和 `evidence/FINAL-ACCEPTANCE.md`，并重新检查 workflow、mutation、promotion 与敏感信息扫描。
 
-状态严格为 `PASS/FAIL/BLOCKED/NOT-RUN/UNKNOWN`。总分只是摘要；任何 hard gate 失败都令结果 `FAIL`，`UNKNOWN` 和 `NOT-RUN` 不会自动变绿。样本治理工作区通过不代表其业务产品、provider、GUI、容量或生产通过。
+已有验收记录还明确写出：真实 MCP/provider 连接、GUI/人工键盘、容量/负载、生产/部署、网络服务、Linux/macOS 动态执行均为 `NOT-RUN`。`NOT-RUN`、`UNKNOWN`、`BLOCKED` 和 `FAIL` 都不能写成 `PASS`；治理样本通过也不代表业务产品、provider、GUI、容量或生产通过。
+
+## 目录地图
+
+| 目录/文件 | 用途 |
+|---|---|
+| `src/canonrig/` | CLI、workflow runner、manifest evaluator、mutation、promotion、report 和快照实现 |
+| `examples/` | 可读的 workflow、baseline、candidate、mutation 和报告样例；示例命令不应覆盖它们 |
+| `templates/` | MCP server、tool contract、workflow case、environment profile 收集模板 |
+| `schemas/` | case、合同、event、workflow run 的 schema 描述 |
+| `cases/` | 冷导出治理样本与 manifest；不要指向活动项目或 local binding |
+| `policy/` | 默认 promotion policy |
+| `scripts/verify.py` | 离线确定性验收入口，包含测试、fixture workflow 和敏感信息扫描 |
+| `scripts/partition_selftest.py` | 模板复制、UNKNOWN、授权/分享审查和分区边界自测 |
+| `docs/` | 概念、评分、采用、security 与训练闭环说明 |
+| `.workbench/` | 项目计划、任务、路由、运行时事实、验收和记忆；其中未知事实按约定保留 |
+| `release/` | 已存在的发布包与外置 SHA256 清单；本 README 任务不重新打包 |

@@ -10,6 +10,7 @@ from canonrig.mutation import generate_mutations
 from canonrig.promotion import decide
 from canonrig.report import markdown
 from canonrig.util import canonical_json, dump_json
+from canonrig.workflow import load as load_workflow, run_workflow, replay, mutate as mutate_workflow, promote as promote_workflow
 
 def run_tests():
     suite=unittest.defaultTestLoader.discover(str(ROOT/"tests"), top_level_dir=str(ROOT))
@@ -59,11 +60,16 @@ def main():
     promotion=decide(examples/"baseline-with-mutations.json",examples/"candidate.json",ROOT/"policy/default-policy.json")
     if promotion["decision"]!="ACCEPT": raise SystemExit("promotion demo rejected")
     dump_json(examples/"promotion.json",promotion)
+    workflow=load_workflow(examples/"issue-triage.workflow.json")
+    with tempfile.TemporaryDirectory() as td:
+        journal=Path(td)/"journal.jsonl"; workflow_run=run_workflow(workflow,journal); workflow_replay=replay(journal)
+    workflow_mutations=mutate_workflow(workflow); workflow_promotion=promote_workflow(workflow_mutations)
+    if workflow_run["state"]!="SUCCEEDED" or workflow_replay["final_state"]!="SUCCEEDED" or workflow_mutations["kill_rate"]<.9 or workflow_promotion["decision"]!="ACCEPT": raise SystemExit("workflow acceptance failed")
     (examples/"promotion.md").write_text("# Promotion demo\n\nDecision: **ACCEPT**\n\nThis is a decision only; no framework or case was changed.\n",encoding="utf-8",newline="\n")
     scan()
-    summary={"schema_version":"canonrig.acceptance/v1","status":"PASS","python":sys.version.split()[0],"tests":test_summary["run"],"test_summary":test_summary,"baseline":{"status":baseline["status"],"score":baseline["score"],"hard_gates":baseline["hard_gates"],"zones":baseline["zones"]},"mutations":{"killed":killed,"total":len(results),"kill_rate":rate},"promotion":promotion,"not_run":["real provider","GUI/human keyboard","capacity/load","production/deployment","network services","Linux/macOS dynamic execution"]}
+    summary={"schema_version":"canonrig.acceptance/v1","tool_version":"0.3.0","status":"PASS","python":sys.version.split()[0],"tests":test_summary["run"],"test_summary":test_summary,"baseline":{"status":baseline["status"],"score":baseline["score"],"hard_gates":baseline["hard_gates"],"zones":baseline["zones"]},"mutations":{"killed":killed,"total":len(results),"kill_rate":rate},"promotion":promotion,"workflow":{"run":workflow_run,"replay":workflow_replay,"mutations":workflow_mutations,"promotion":workflow_promotion},"not_run":["real MCP/provider connection","GUI/human keyboard","capacity/load","production/deployment","network services","Linux/macOS dynamic execution"]}
     evidence=ROOT/"evidence";evidence.mkdir(exist_ok=True);dump_json(evidence/"final-acceptance.json",summary)
-    lines=["# FINAL ACCEPTANCE","",f"- Overall: **PASS**",f"- Python: `{summary['python']}`",f"- Unit tests: **{test_summary['run']}** (skipped: {test_summary['skipped']})",f"- Baseline: **{baseline['status']}**, score **{baseline['score']:.2f}**, hard gates **PASS**",f"- Mutation kill: **{killed}/{len(results)} ({rate:.0%})**",f"- Promotion demo: **{promotion['decision']}**; decision only", "","## Zone results","","| Zone | Status |","|---|---|"]+[f"| {z} | {v['status']} |" for z,v in baseline["zones"].items()]+["","## NOT-RUN boundaries"]+[f"- {x}" for x in summary["not_run"]]+["","Governance sample PASS does not prove provider, GUI, capacity, deployment, or production behavior."]
+    lines=["# FINAL ACCEPTANCE","",f"- Overall: **PASS**",f"- Canonrig: **0.3.0**",f"- Python: `{summary['python']}`",f"- Unit tests: **{test_summary['run']}** (skipped: {test_summary['skipped']})",f"- Baseline: **{baseline['status']}**, score **{baseline['score']:.2f}**, hard gates **PASS**",f"- Mutation kill: **{killed}/{len(results)} ({rate:.0%})**",f"- Workflow fixture: **{workflow_run['state']}**, replay **{workflow_replay['final_state']}**",f"- Workflow mutation kill: **{workflow_mutations['killed']}/{workflow_mutations['total']} ({workflow_mutations['kill_rate']:.0%})**",f"- Workflow promotion: **{workflow_promotion['decision']}**, side effect **none**",f"- Promotion demo: **{promotion['decision']}**; decision only", "","## Zone results","","| Zone | Status |","|---|---|"]+[f"| {z} | {v['status']} |" for z,v in baseline["zones"].items()]+["","## NOT-RUN boundaries"]+[f"- {x}" for x in summary["not_run"]]+["","Governance sample PASS does not prove MCP/provider, GUI, capacity, deployment, or production behavior."]
     (evidence/"FINAL-ACCEPTANCE.md").write_text("\n".join(lines)+"\n",encoding="utf-8",newline="\n")
     print(canonical_json(summary),end="")
     return 0

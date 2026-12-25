@@ -31,6 +31,7 @@
 - 本任务明确授权范围：`UNKNOWN`
 - 禁止动作及可撤销外部动作记录方式：`UNKNOWN`
 - 技术权限、审批状态、任务授权分别记录，不相互推导。
+- MCP 工具契约与工作流用 `MCP-SERVER.md`、`TOOL-CONTRACT.json`、`WORKFLOW-CASE.json` 单独记录；本档案描述环境，不代替工具契约或授权。
 
 ## 验收与证据
 - 可观察 AC：`UNKNOWN`
