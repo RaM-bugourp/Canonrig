@@ -1,0 +1,1 @@
+{"schema_version":"canonrig.policy/v1","minimum_score":90,"minimum_mutation_kill_rate":1.0,"hard_rules":["bootstrap.required-files","planning.sections","routing.routes","ownership.task-owner","tasks.acceptance-criteria","security.no-local-binding","security.no-absolute-path","security.archive-safe"],"non_regression":true}

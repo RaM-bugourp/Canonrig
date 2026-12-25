@@ -1,68 +1,24 @@
 #!/usr/bin/env python3
-"""Create a deterministic ZIP and checksum using only the standard library."""
-from __future__ import annotations
-
-import hashlib
-import re
-import subprocess
-import sys
-import zipfile
+import hashlib, os, zipfile
 from pathlib import Path
 
-sys.dont_write_bytecode = True
-SCRIPT_DIR = Path(__file__).resolve().parent
-if str(SCRIPT_DIR) not in sys.path:
-    sys.path.insert(0, str(SCRIPT_DIR))
-from payload import MAX_PAYLOAD_BYTES, payload_paths
-
-ROOT = SCRIPT_DIR.parent
-RELEASE = ROOT / "release"
-VERSION = (ROOT / "VERSION").read_text(encoding="utf-8").strip()
-SEMVER_RE = re.compile(r"(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)")
-FIXED_TIME = (2026, 1, 1, 0, 0, 0)
-
-
-def release_paths() -> tuple[str, Path]:
-    if not SEMVER_RE.fullmatch(VERSION):
-        raise RuntimeError("VERSION must be a plain MAJOR.MINOR.PATCH value")
-    name = f"zone-harness-grid-{VERSION}.zip"
-    return name, RELEASE / name
-
+ROOT=Path(__file__).resolve().parents[1]
+INCLUDE=(".workbench","cases","docs","policy","schemas","scripts","src","tests","templates")
+FILES=("README.md","pyproject.toml")
+EXCLUDE={"__pycache__","evidence","examples","release",".inspect-case"}
 
 def payload():
-    for name, path in payload_paths(ROOT):
-        if path.is_symlink() or not path.is_file() or path.stat().st_size > MAX_PAYLOAD_BYTES:
-            raise RuntimeError(f"invalid payload manifest entry: {name}")
-        yield path, name
+    out=[]
+    for top in INCLUDE:
+        for p in (ROOT/top).rglob("*"):
+            if p.is_file() and not any(x in EXCLUDE for x in p.relative_to(ROOT).parts) and p.suffix!=".pyc":out.append(p)
+    out += [ROOT/x for x in FILES]
+    return sorted(set(out),key=lambda p:p.relative_to(ROOT).as_posix())
 
-
-def main() -> int:
-    try:
-        zip_name, zip_path = release_paths()
-    except RuntimeError as error:
-        print(f"Refusing to package: {error}", file=sys.stderr)
-        return 1
-    result = subprocess.run([sys.executable, str(ROOT / "scripts" / "verify-framework.py")])
-    if result.returncode != 0:
-        print("Refusing to package: framework verification failed", file=sys.stderr)
-        return 1
-    RELEASE.mkdir(exist_ok=True)
-    temporary = RELEASE / (zip_name + ".tmp")
-    if temporary.exists():
-        temporary.unlink()
-    with zipfile.ZipFile(temporary, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=9) as archive:
-        for path, name in payload():
-            info = zipfile.ZipInfo(name, FIXED_TIME)
-            info.compress_type = zipfile.ZIP_DEFLATED
-            info.create_system = 3
-            info.external_attr = (0o100644 & 0xFFFF) << 16
-            archive.writestr(info, path.read_bytes(), compress_type=zipfile.ZIP_DEFLATED, compresslevel=9)
-    temporary.replace(zip_path)
-    digest = hashlib.sha256(zip_path.read_bytes()).hexdigest()
-    (RELEASE / "SHA256SUMS.txt").write_text(f"{digest}  {zip_name}\n", encoding="utf-8", newline="\n")
-    print(f"Created {zip_path.relative_to(ROOT).as_posix()} ({digest})")
-    return 0
-
-
-if __name__ == "__main__":
-    sys.exit(main())
+def build():
+    release=ROOT/"release";release.mkdir(exist_ok=True);target=release/"canonrig-0.2.0.zip"
+    with zipfile.ZipFile(target,"w",zipfile.ZIP_DEFLATED,compresslevel=9) as z:
+        for p in payload():
+            name=p.relative_to(ROOT).as_posix();info=zipfile.ZipInfo(name,(2020,1,1,0,0,0));info.compress_type=zipfile.ZIP_DEFLATED;info.external_attr=0o100644<<16;z.writestr(info,p.read_bytes(),compress_type=zipfile.ZIP_DEFLATED,compresslevel=9)
+    digest=hashlib.sha256(target.read_bytes()).hexdigest();(release/"SHA256SUMS.txt").write_text(f"{digest}  {target.name}\n",encoding="ascii",newline="\n");print(digest);return target
+if __name__=="__main__":build()

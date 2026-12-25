@@ -1,0 +1,1 @@
+{"baseline_case":"media-crossmodal-governance","baseline_score":100.0,"candidate_case":"candidate-demo","candidate_score":100.0,"decision":"ACCEPT","mutation_kill_rate":1.0,"reasons":[],"schema_version":"canonrig.promotion/v1","side_effect":"none; decision only"}

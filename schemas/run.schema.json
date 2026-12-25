@@ -1,0 +1,1 @@
+{"$schema":"https://json-schema.org/draft/2020-12/schema","title":"CANONRIG Deterministic Run","type":"object","required":["schema_version","case_id","status","score","hard_gates","zones","cells","claims_boundary"],"properties":{"schema_version":{"const":"canonrig.run/v1"},"status":{"enum":["PASS","FAIL","BLOCKED","NOT-RUN","UNKNOWN"]}}}
