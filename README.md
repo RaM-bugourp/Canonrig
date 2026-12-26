@@ -1,4 +1,4 @@
-﻿# Canonrig 0.3.0
+# Canonrig 0.3.0
 
 Canonrig 是一个离线、确定性的治理脚手架评估与持续优化基线。它把治理工作区冷导出的样本建模为 Case，按稳定 ID 的规则评估；用隔离 Mutation 检查规则能否抓住反例；再以冻结样本、硬门禁、突变 kill rate 与不可退化政策决定候选是否可以 Promotion。
 
@@ -221,4 +221,4 @@ python scripts/verify.py
 | `scripts/partition_selftest.py` | 模板复制、UNKNOWN、授权/分享审查和分区边界自测 |
 | `docs/` | 概念、评分、采用、security 与训练闭环说明 |
 | `.workbench/` | 项目计划、任务、路由、运行时事实、验收和记忆；其中未知事实按约定保留 |
-| `release/` | 已存在的发布包与外置 SHA256 清单；本 README 任务不重新打包 |
+| `release/` | 确定性发布包与外置 SHA256 清单；0.3.0 ZIP 由 `python scripts/package.py` 生成 |
