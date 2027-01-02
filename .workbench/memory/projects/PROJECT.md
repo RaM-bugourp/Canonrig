@@ -2,7 +2,7 @@
 
 - Owner: `Canonrig maintainer`
 - last_verified: `2027-01-02`
-- 当前状态: 工程基础升级已按主题拆分为本地提交（分支 `chore/reproducible-engineering`）；远端 CI 结论以 GitHub Actions 记录为准，发布和仓库设置未核实
+- 当前状态: 工程基础升级已提交并推送到分支 `chore/reproducible-engineering`；远端 CI 结论以 GitHub Actions 记录为准，远端 `main` 未改动，发布和仓库设置未核实
 
 ## 事实源
 
@@ -27,8 +27,8 @@
 ## 未完成与阻碍
 
 - 远端 `RaM-bugourp/Canonrig` 在 2026-12-25 记录为不同结构的公开 1.1.0，本轮没有重新核实。执行任何远端写入前，先核对远端历史并完成逐路径整合映射。
-- 工程升级已拆分为提交。`scripts/fresh_checkout.py --ref HEAD` 与远端 CI 的结论不在本页声明，以实际运行记录为准。
-- GitHub Actions、CodeQL、pip-audit 和 Gitleaks 只做过本地静态核验，远端从未运行；仓库级 secret scanning、push protection 和分支保护未核实。
+- 工程升级在分支上，尚未合并到 `main`，也没有创建 PR、tag 或 release。Linux 远端 CI 在固定 Runner 镜像之后的结论以 Actions 记录为准。
+- 首轮远端运行：Windows 作业、CodeQL 与 Gitleaks 通过；Linux 作业和 pip-audit 因 Runner 镜像失败，镜像已固定，复跑结论以 Actions 记录为准。仓库级 secret scanning、push protection 和分支保护未核实。
 - `LICENSE` 只覆盖本轮原创工程增量；历史主体、冻结案例和上游材料不在授权范围内。
 - Linux/macOS 动态行为、provider、GUI、容量、部署和生产验证均未运行。
 

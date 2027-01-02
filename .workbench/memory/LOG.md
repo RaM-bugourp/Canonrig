@@ -43,3 +43,18 @@
   - `canonrig engineering init/check` 在仓库外通过；生成的工程完成安装、4 项测试和验收。
 - **证据位置**：本地 `artifacts/` 与 `.venv/artifacts/`（Git 忽略）。
 - **限制 / NOT-RUN / 后续**：5 项跳过中 4 项因本机没有符号链接创建权限，1 项为需显式开启的联网集成。复跑时本机到大文件下载的链路不稳定，pip 的哈希校验拒绝了被截断的下载，安装验证使用了已校验的缓存。CLI 管道输出在非 UTF-8 区域设置下跟随系统代码页，尚未统一为 UTF-8。本条写入后的中文化文件和日志会改变树哈希，`--ref HEAD` 与远端 CI 的结论不在本条内声明，以提交后的实际运行记录为准。
+
+### 2027-01-02 — 提交、变基、推送与首轮远端 CI
+
+- **请求/目标**：按主题拆分为中文说明的提交，验证已提交版本，推送分支触发远端 CI。
+- **实际变更**：
+  - 八个提交：既有 0.4 改动、build、验证脚本、路径修复、CI 与字节策略、生成器、许可证与中文社区说明、文档。
+  - 远端 `main`（`2a52465`）顶部两个提交与本地基线内容相同但哈希不同，八个提交据此变基到 `origin/main`，树保持 `b58d12e3` 不变。
+  - 首轮远端 CI 之后把 Runner 镜像固定为 `ubuntu-24.04` / `windows-2025`（主 CI、安全、发布工作流和生成器模板）。
+- **验证命令与退出码**：
+  - 变基前对 `b5796bf`（树 `b58d12e3`）运行 `scripts/verify.py` 退出 0；`scripts/fresh_checkout.py --ref HEAD` 退出 0，`autocrlf=false` 与 `true` 各自完成安装、104 项测试、验收和冷包恢复，ZIP SHA-256 为 `21d75be1fef0193c281848d7cc10b992fb842dfafa2b1ae413e05ff3cc7ad1df`。
+  - 变基后 HEAD 为 `8014437`（同一棵树），`scripts/verify.py` 再次退出 0。
+  - 远端首轮（`8014437`）：Windows 作业全部步骤通过；CodeQL 与 Gitleaks 通过；Linux 作业和依赖审计在 `setup-python` 失败，原因是 `ubuntu-latest` 已指向 26.04，版本清单中没有该平台的 CPython 3.11.9。
+- **证据位置**：GitHub Actions 的运行记录（`Engineering CI`、`Security checks`）；本地 `artifacts/fresh-head/`、`artifacts/acceptance-rebased/`。
+- **限制 / NOT-RUN / 后续**：固定镜像之后的远端结果不在本条内声明，以 Actions 记录为准。未创建 PR、tag 或 release，远端 `main` 未改动。
+- **踩坑**：本机全局 `core.autocrlf=true`。变基检出还没有 `.gitattributes` 的旧版本时，文本文件被写成 CRLF，随后被 `-text` 规则覆盖的路径显示为已修改并挡住提交；`git rebase --abort` 之后 28 个工作副本文件仍是 CRLF，而 `git status` 看起来是干净的。处理方式：用 `git -c core.autocrlf=false rebase ...`；出现 `w/crlf` 时删除这些文件，用 `git checkout-index --force -- <文件>` 恢复，再执行 `git add -u` 刷新索引，最后用 `scripts/check_bytes.py` 复核。
