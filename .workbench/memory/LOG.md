@@ -58,3 +58,19 @@
 - **证据位置**：GitHub Actions 的运行记录（`Engineering CI`、`Security checks`）；本地 `artifacts/fresh-head/`、`artifacts/acceptance-rebased/`。
 - **限制 / NOT-RUN / 后续**：固定镜像之后的远端结果不在本条内声明，以 Actions 记录为准。未创建 PR、tag 或 release，远端 `main` 未改动。
 - **踩坑**：本机全局 `core.autocrlf=true`。变基检出还没有 `.gitattributes` 的旧版本时，文本文件被写成 CRLF，随后被 `-text` 规则覆盖的路径显示为已修改并挡住提交；`git rebase --abort` 之后 28 个工作副本文件仍是 CRLF，而 `git status` 看起来是干净的。处理方式：用 `git -c core.autocrlf=false rebase ...`；出现 `w/crlf` 时删除这些文件，用 `git checkout-index --force -- <文件>` 恢复，再执行 `git add -u` 刷新索引，最后用 `scripts/check_bytes.py` 复核。
+
+### 2027-01-02 — 第二轮远端 CI 与构建工具升级
+
+- **请求/目标**：确认固定 Runner 镜像后的远端结果；处理依赖审计的发现。
+- **实际变更**：
+  - 第二轮远端 `Engineering CI` 在 `ubuntu-24.04` 与 `windows-2025` 上全部通过（`70d4f8a`）；CodeQL 与 Gitleaks 通过。
+  - `dependency-audit` 报出 9 个已知漏洞：pip 25.1.1 有 6 个，setuptools 80.9.0 有 2 个，wheel 0.45.1 有 1 个。
+  - 构建锁升级为 packaging 26.4、pip 26.3.1、setuptools 84.2.1、wheel 0.48.0，摘要取自 PyPI 发布元数据；packaging 是 wheel 0.48.0 新增的运行时依赖，版本和哈希与安全锁一致。`pyproject.toml` 的 build 依赖和生成器模板同步。coverage 7.8.2、pip-audit 2.9.0 与安全锁未改动。
+- **验证命令与退出码**（Windows / CPython 3.11.9）：
+  - `python scripts/bootstrap.py` 退出 0，实际装入 packaging 26.4、pip 26.3.1、setuptools 84.2.1、wheel 0.48.0。
+  - `python scripts/test.py --coverage` 退出 0：104 项测试、0 失败、0 错误、5 跳过。
+  - `python scripts/verify.py --output artifacts/acceptance-3` 退出 0：7 个阶段全部 PASS。
+  - `python scripts/package.py --check` 退出 0：ZIP SHA-256 为 `dcd1b3318be4abbe051c4d621e3dac51710b60fddebb9c9073e111cc84b2411a`（对应提交前的候选树）。
+  - `pip_audit -r requirements-build.lock --require-hashes` 退出 0：`No known vulnerabilities found`。
+- **证据位置**：GitHub Actions 的运行记录；本地 `artifacts/acceptance-3/`、`artifacts/package-3/`、`artifacts/pip-audit-local.json`。
+- **限制 / NOT-RUN / 后续**：升级之后的远端 CI 结果不在本条内声明，以 Actions 记录为准。审计只覆盖构建锁；开发锁中的 coverage 和安全锁中的 pip-audit 2.9.0 没有审计。依赖审计是定期任务，出现新漏洞时需要再次升级锁文件。
