@@ -3,6 +3,7 @@ import json
 import os
 import re
 import tempfile
+import unicodedata
 from pathlib import Path, PurePosixPath
 
 STATUSES = ("PASS", "FAIL", "BLOCKED", "NOT-RUN", "UNKNOWN")
@@ -52,10 +53,27 @@ def sha256_file(path):
     return h.hexdigest()
 
 def valid_relpath(value):
-    if not isinstance(value, str) or not value or "\\" in value or "\x00" in value:
+    """Accept only literal relative paths with the same meaning on Windows/Linux."""
+    if not isinstance(value, str) or not value or "\\" in value:
         return False
-    p = PurePosixPath(value)
-    return not p.is_absolute() and ":" not in p.parts[0] and all(x not in ("", ".", "..") for x in p.parts)
+    reserved = {"con", "prn", "aux", "nul", "conin$", "conout$"}
+    reserved.update(f"{prefix}{number}" for prefix in ("com", "lpt") for number in "123456789¹²³")
+    # Validate the original segments before pathlib can collapse '.' or '//'.
+    for part in value.split("/"):
+        if part in ("", ".", "..") or part.endswith((" ", ".")):
+            return False
+        if any(c in '<>:"|?*' or ord(c) < 32 or ord(c) == 127 for c in part):
+            return False
+        if any(0xD800 <= ord(c) <= 0xDFFF for c in part):
+            return False
+        if part.split(".", 1)[0].rstrip(" ").casefold() in reserved:
+            return False
+    return True
+
+
+def portable_path_key(value):
+    """Comparison key only; never rewrite a manifest name or hashed bytes."""
+    return unicodedata.normalize("NFC", value).casefold()
 
 def markdown_sections(text):
     return {m.group(1).strip().casefold() for m in re.finditer(r"^#{1,6}\s+(.+?)\s*$", text, re.MULTILINE)}
