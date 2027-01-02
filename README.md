@@ -1,4 +1,4 @@
-# Canonrig 0.3.0
+# Canonrig 0.4.0
 
 Canonrig 是一个离线、确定性的治理脚手架评估与持续优化基线。它把治理工作区冷导出的样本建模为 Case，按稳定 ID 的规则评估；用隔离 Mutation 检查规则能否抓住反例；再以冻结样本、硬门禁、突变 kill rate 与不可退化政策决定候选是否可以 Promotion。
 
@@ -8,7 +8,7 @@ Canonrig 是一个离线、确定性的治理脚手架评估与持续优化基�
 
 - 从治理工作区冷导出中建立可复查的 case、manifest、规则和证据；
 - 在本地重复执行评估、突变、报告和晋升判断；
-- 用 0.3.0 的 fixture-only workflow 检查合同字段、状态流转、输出 schema 和 journal 完整性。
+- 用 0.4.0 的 fixture-only workflow 检查合同字段、状态流转、输出 schema 和 journal 完整性。
 
 明确的非目标：
 
@@ -109,17 +109,17 @@ python -m canonrig workflow mutate $case --output (Join-Path $work "mutations.js
 python3 -m canonrig workflow mutate "$case" --output "$work/mutations.json"
 ```
 
-预设反例包括缺输入、坏输出、拒绝 scope、超时、非幂等重试、UNKNOWN 状态、非法迁移和 postcondition mismatch。输出是 JSON summary，不会修改输入 workflow。
+预设反例包括缺输入、坏输出、拒绝 scope、超时、非幂等重试、UNKNOWN 状态、非法迁移和 postcondition mismatch。输出是 JSON summary，不会修改输入 workflow；输出路径必须不存在，CLI 拒绝覆盖已有文件并以退出码 `2` 报错。
 
 5. **promote：按 workflow mutation 门槛作决定**
 
 ```powershell
-python -m canonrig workflow promote (Join-Path $work "mutations.json")
+python -m canonrig workflow promote (Join-Path $work "mutations.json") --case $case --journal (Join-Path $work "run.jsonl")
 Remove-Item -Recurse -Force $work
 ```
 
 ```sh
-python3 -m canonrig workflow promote "$work/mutations.json"
+python3 -m canonrig workflow promote "$work/mutations.json" --case "$case" --journal "$work/run.jsonl"
 rm -rf "$work"
 ```
 
@@ -129,13 +129,13 @@ rm -rf "$work"
 
 ## Fixture runner 的确切语义
 
-runner 读取一个 JSON workflow，先调用同一套结构校验，再把 step 按数组顺序逐个执行。每个 step 的结果来自 `fixture.output`；`fixture.error`、`fixture.timeout` 以及 mutation fault 可以让该 step 失败。它不发现依赖、不并行、不调用外部工具、不发送网络请求，也不是真实 MCP client。
+runner 读取一个 JSON workflow，解析每个 step 的独立合同后按数组顺序执行。FixtureAdapter 读取 `fixture.output`；ShadowAdapter 只序列化并比较冻结的 `fixture.request`/`response`。它不发现依赖、不并行、不调用外部工具、不发送网络请求，也不是真实 MCP client。
 
-工作流头部必须包含 `schema_version`、`id`、`initial_state`、`steps`、`claims_boundary`；实际校验要求 `schema_version` 为 `canonrig.workflow/v1`，`initial_state` 为 `DRAFT`，且不允许未知顶层字段。每个 step 必须包含 `id`、`tool`、`tool_version`、`input_schema`、`output_schema`、`side_effect`、`scope`、`idempotent`、`retry`、`input`、`fixture`；step id 不能重复。
+0.4 是 breaking local upgrade：step 只包含 `id`、规范相对 `contract_ref`、合同原始文件字节 SHA-256 `contract_digest`、`input`、冻结 `fixture` 和可选 `state`；0.3 内嵌合同字段不再接受。合同只能位于 case 目录或显式 `--contracts-root`；绝对路径、反斜杠、`.`/`..` 和任一路径段 symlink 均拒绝。
 
 状态序列由 runner 记录为：`DRAFT -> VALIDATED -> READY -> RUNNING -> SUCCEEDED`。失败终态为 `FAILED`；写 scope 未满足时为 `BLOCKED`。状态集合还包括 `UNKNOWN` 作为字段语义中的不可接受状态：step 标为 `UNKNOWN` 会被拒绝，不能晋级为 PASS。
 
-`side_effect` 只能是 `read`、`reversible-write` 或 `irreversible`。`irreversible` 在 fixture runner 中直接拒绝。当前所谓可逆写只表示 fixture 返回中的 `side_effect` 标记与 scope/dry-run 门禁；实现没有外部写入能力，不能据此推断 MCP、文件、数据库或业务系统发生写入。
+合同固定为 `canonrig.tool-contract/v1`。`side_effect` 只能是 `read`、`reversible-write` 或 `irreversible`；不可逆直接拒绝。前后置条件只支持点路径上的 `exists`/`equals`，不使用 `eval`。
 
 ## 合同字段与模板对应
 
@@ -143,26 +143,26 @@ runner 读取一个 JSON workflow，先调用同一套结构校验，再把 step
 
 - [`templates/MCP-SERVER.md`](templates/MCP-SERVER.md)：server id/version、抽象 transport、tool contract 引用、scope、授权来源、redaction、claims boundary 和 collection status。不得填真实 endpoint 或凭据。
 - [`templates/TOOL-CONTRACT.json`](templates/TOOL-CONTRACT.json)：`server`、`tool`、`input_schema`、`output_schema`、`side_effect`、`scope`、`timeout_ms`、`retry`、`idempotent`、`preconditions`、`postconditions`、`redaction`、`authorization`、`claims_boundary`。
-- [`templates/WORKFLOW-CASE.json`](templates/WORKFLOW-CASE.json)：workflow 头部、按顺序的 steps、输入/输出 schema、fixture、side effect、scope、幂等性、重试和 claims boundary。模板的 `state: UNKNOWN` 是待填写占位；运行前必须改成可接受的已知状态。
+- [`templates/WORKFLOW-CASE.json`](templates/WORKFLOW-CASE.json)：workflow 头部、按顺序的 contract refs、输入和冻结 fixture。模板的 `state: UNKNOWN` 是待填写占位。
 - [`templates/ENVIRONMENT-PROFILE.md`](templates/ENVIRONMENT-PROFILE.md)：只记录最小环境事实、授权边界、命令和分层证据；它不授予扫描、写入、外发、提交或发布权限。
 
-对应 JSON Schema 文件位于 [`schemas/`](schemas/)：`workflow-case.schema.json`、`tool-contract.schema.json`、`event.schema.json`、`workflow-run.schema.json`。运行时 schema 校验只实现一个有限子集：`type`、`required`、`properties`、`enum`、`const`、`items`、`additionalProperties`。不要把 `$ref`、`oneOf`、`minItems` 等 schema 语言能力当成 runner 已实现能力；schema 文件中的其他关键字不会自动扩展运行时校验。
+对应 JSON Schema 文件位于 [`schemas/`](schemas/)：`workflow-case.schema.json`、`tool-contract.schema.json`、`event.schema.json`、`workflow-run.schema.json`。运行时 schema 校验只支持 `type`、`required`、`properties`、`enum`、`const`、`items`、`additionalProperties`。schema 中任何其他关键字（包括 `$ref`、`oneOf`、`minItems`）都会被拒绝；未知 type、空 enum、无效 required/properties/items/additionalProperties 结构也会被拒绝，不会被静默忽略。
 
 ## 状态机、journal hash 链与 replay
 
-每条 JSONL event 包含 `seq`、`correlation_id`、`run_id`、`step_id`、`tool`、`tool_version`、`input_digest`、`kind`、`state`、`result`、`error`、`prev_digest` 和 `digest`。`digest` 是规范化 JSON 事件（去掉自身 digest）后的 SHA-256；后一条事件的 `prev_digest` 指向前一条 digest。replay 逐行校验这些值、状态迁移和终态事件，因此 journal 既是追加记录，也是可检测篡改和截断的本地证据。
+step event 绑定 workflow/contract/input/request/response digest、adapter id/version 与可选 idempotency-key digest；state event 的这些字段为 null。replay 严格校验字段、状态轨迹、digest 链和 terminal digest。hash 没有外部签名或信任锚，不能阻止整体重写并重算。
 
 journal 是 append-only：runner 只接受不存在的目标路径，不覆盖现有文件。replay 也会拒绝空 journal、缺少终态、非法迁移、关联 ID 不一致、摘要链不一致和结果中的凭据字段。
 
 ## scope、dry-run 与副作用限制
 
-默认 `workflow run` 是 dry-run。含 `reversible-write` step 时，默认会得到 `BLOCKED`；必须同时声明 `--write-scope` 并使用 `--no-dry-run` 才能进入执行阶段。该开关只解除 runner 对 fixture 声明的门禁，不连接外部服务、不授予系统权限，也不代表实际写入已发生。
+默认 `workflow run` 是 dry-run。可逆写要求 `--write-scope --no-dry-run`、合同 `idempotent=true` 和非空 `--idempotency-key`；journal 只保存 key digest。`workflow shadow` 等价于离线 shadow adapter。示例：`python -m canonrig workflow shadow examples/issue-triage.workflow.json --journal shadow.jsonl`。
 
-`read` fixture 可在默认 dry-run 下运行；`irreversible` 永远被拒绝。输入 key 含 `secret`、`token`、`password`、`api_key`、`credential` 或 `authorization` 等凭据形状时会被拒绝。结果中的同类字段也会让 replay 失败。请只记录最小脱敏事实；不要把 endpoint、账号、访问令牌、私钥、个人目录、客户数据或完整内部配置放入 workflow、journal、模板和报告。
+`read` fixture 可在默认 dry-run 下运行；`irreversible` 永远被拒绝。workflow input、fixture（含 output）以及 journal 的 result/error 会递归检查嵌套对象与数组：键名匹配 `secret`、`token`、`password`、`api_key`、`credential` 或 `authorization` 等形状时拒绝；值扫描还覆盖私钥头、Bearer 凭据和常见 token/password 赋值等有限高置信模式，报错不回显对应值。这只是本地 guard，不是完整秘密扫描，也不构成安全保证；换一种编码、拆分或未覆盖格式仍可能漏过。请只记录最小脱敏事实；不要把 endpoint、账号、访问令牌、私钥、个人目录、客户数据或完整内部配置放入 workflow、journal、模板和报告。
 
 ## 旧 governance CLI：Case 评估流程
 
-0.3.0 仍保留原有 manifest CLI。以下命令使用仓库已有 case，并把生成物放在临时目录；也可以把相对路径改为自己的冷导出 case。冷导出应先脱离活动项目和 local binding，再固定源 SHA-256、required files/sections/tasks/routes/status、forbidden patterns 与 expected mutations。
+0.4.0 仍保留原有 manifest CLI。以下命令使用仓库已有 case，并把生成物放在临时目录；也可以把相对路径改为自己的冷导出 case。冷导出应先脱离活动项目和 local binding，再固定源 SHA-256、required files/sections/tasks/routes/status、forbidden patterns 与 expected mutations。
 
 ```powershell
 $legacy = Join-Path ([System.IO.Path]::GetTempPath()) ("canonrig-legacy-" + [guid]::NewGuid().ToString("N"))
@@ -221,4 +221,4 @@ python scripts/verify.py
 | `scripts/partition_selftest.py` | 模板复制、UNKNOWN、授权/分享审查和分区边界自测 |
 | `docs/` | 概念、评分、采用、security 与训练闭环说明 |
 | `.workbench/` | 项目计划、任务、路由、运行时事实、验收和记忆；其中未知事实按约定保留 |
-| `release/` | 确定性发布包与外置 SHA256 清单；0.3.0 ZIP 由 `python scripts/package.py` 生成 |
+| `release/` | 确定性发布包与外置 SHA256 清单；0.4.0 ZIP 由 `python scripts/package.py` 生成 |

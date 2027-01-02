@@ -1,9 +1,9 @@
 # FINAL ACCEPTANCE
 
 - Overall: **PASS**
-- Canonrig: **0.3.0**
+- Canonrig: **0.4.0**
 - Python: `3.11.9`
-- Unit tests: **61** (skipped: 1)
+- Unit tests: **71** (skipped: 2)
 - Baseline: **PASS**, score **100.00**, hard gates **PASS**
 - Mutation kill: **9/9 (100%)**
 - Workflow fixture: **SUCCEEDED**, replay **SUCCEEDED**

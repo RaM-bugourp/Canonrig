@@ -1,4 +1,4 @@
-# MCP Server 收集表（Canonrig 0.3.0）
+# MCP Server 收集表（Canonrig 0.4.0）
 
 > 复制填写；未知保留 `UNKNOWN`，未执行保留 `NOT-RUN`。不得写真实 endpoint、secret、账号、主机路径或个人目录。
 

@@ -84,7 +84,7 @@ def evaluate_manifest(manifest):
         statuses={c["status"] for c in zc}
         zones[z]={"status":"FAIL" if "FAIL" in statuses else ("PASS" if statuses=={"PASS"} else "UNKNOWN"),"passed":sum(c["status"]=="PASS" for c in zc),"total":len(zc)}
     content_hash=sha256_bytes(canonical_json({k:files[k] for k in sorted(files)}).encode())
-    return {"schema_version":"canonrig.run/v1","tool_version":"0.3.0","case_id":manifest["id"],"input_digest":content_hash,"status":"FAIL" if hard or any(c["status"]=="FAIL" for c in cells) else "PASS","score":round(100*earned/total,2),"hard_gates":{"passed":not hard,"failures":hard},"zones":zones,"cells":cells,"claims_boundary":manifest["claims_boundary"]}
+    return {"schema_version":"canonrig.run/v1","tool_version":"0.4.0","case_id":manifest["id"],"input_digest":content_hash,"status":"FAIL" if hard or any(c["status"]=="FAIL" for c in cells) else "PASS","score":round(100*earned/total,2),"hard_gates":{"passed":not hard,"failures":hard},"zones":zones,"cells":cells,"claims_boundary":manifest["claims_boundary"]}
 
 def evaluate_case(path):
     return evaluate_manifest(load_manifest(path))
