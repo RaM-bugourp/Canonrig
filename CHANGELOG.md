@@ -8,6 +8,7 @@
 - 新增 issue/PR 模板、贡献与安全说明，以及仅覆盖原创工程增量的有限 MIT 授权；历史/上游材料和冻结案例明确排除在外。来源审计见 LICENSE。
 - 新增针对候选源码文本的 LF/UTF-8 与可移植路径回归检查。冻结案例、原始字节合同、历史生成的示例和证据保持原有字节；本次升级不包含批量 Git 重新归一化。
 - CI 显式固定 Runner 镜像（`ubuntu-24.04`、`windows-2025`），生成器模板同步修正。`ubuntu-latest` 已指向 26.04，setup-python 的版本清单中没有该平台的 CPython 3.11.9。
+- 远端 pip-audit 在锁定的构建工具中报告 9 个已知漏洞（pip 6 个、setuptools 2 个、wheel 1 个）。构建锁升级到 pip 26.3.1、setuptools 84.2.1、wheel 0.48.0，摘要取自 PyPI 发布元数据；`pyproject.toml` 的 build 依赖和生成器模板同步更新。
 
 ## 既有本地 0.4.0 工作 — 不由本次升级发布
 
