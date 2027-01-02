@@ -139,8 +139,8 @@ def check(root: str | Path) -> dict:
         if (directory / ".python-version").read_bytes() != b"3.11.9\n":
             errors.append(".python-version must be exactly 3.11.9 followed by LF")
         ci = (directory / ".github/workflows/ci.yml").read_text(encoding="utf-8")
-        if "python-version: '3.11.9'" not in ci or not all(platform in ci for platform in ("windows-latest", "ubuntu-latest")):
-            errors.append("CI must pin Python 3.11.9 on Windows and Linux")
+        if "python-version: '3.11.9'" not in ci or not all(platform in ci for platform in ("windows-2025", "ubuntu-24.04")):
+            errors.append("CI must pin Python 3.11.9 and the ubuntu-24.04/windows-2025 runner images")
         config = tomllib.loads((directory / "pyproject.toml").read_text(encoding="utf-8"))
         project = config.get("project", {})
         distribution, package = project_names(project.get("name", ""))

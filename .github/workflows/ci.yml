@@ -16,7 +16,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest]
+        # 显式固定镜像：ubuntu-latest 已指向 26.04，setup-python 清单中没有该平台的 CPython 3.11.9。
+        os: [ubuntu-24.04, windows-2025]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 40
     defaults:

@@ -17,4 +17,8 @@ Action 引用通过 `gh api repos/OWNER/REPO/git/ref/tags/TAG` 查询。Gitleaks
 
 更新固定引用时，先审查上游变更，重新解析完整的提交或资产摘要，更新本记录，并运行工作流校验。Dependabot 覆盖 pip 和 github-actions 两个生态；维护者还必须重新生成并审查单独的哈希锁文件和显式固定的扫描器压缩包。
 
+## Runner 镜像
+
+工作流显式使用 `ubuntu-24.04` 和 `windows-2025`，不使用 `*-latest`。2027-01-02 的首次远端运行中，`ubuntu-latest` 已指向 Ubuntu 26.04，而 actions/setup-python 的版本清单里 CPython 3.11.9 只有 20.04、22.04 和 24.04 的构建，Linux 作业因此在 `setup-python` 步骤失败。升级 Python 版本或镜像之前，先到 `actions/python-versions` 的 `versions-manifest.json` 核对对应平台的构建是否存在；发布工作流按 `engineering-ubuntu-24.04` 这个名称下载产物，改名时需要同步。
+
 这些只是配置和来源记录，不代表 GitHub Actions 已经运行，也不代表仓库的 secret scanning / push protection 已启用。

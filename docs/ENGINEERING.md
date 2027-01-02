@@ -63,7 +63,7 @@ package 对相同输入构建两次并比较字节，固定 ZIP 元数据与路�
 
 ## CI 与发布
 
-GitHub Actions 在 Windows/Linux 上固定 Python 版本，运行安装、测试覆盖率、验收、全新 checkout 和冷包验证。动作固定为 commit SHA；依赖更新通过可审阅 PR 进入。CodeQL、依赖审计与秘密扫描各自有独立结果。
+GitHub Actions 在 Windows/Linux 上固定 Python 版本，运行安装、测试覆盖率、验收、全新 checkout 和冷包验证。动作固定为 commit SHA；Runner 镜像显式使用 `ubuntu-24.04` 和 `windows-2025`，不使用 `*-latest`：`ubuntu-latest` 已指向 26.04，而 CPython 3.11.9 没有该平台的 setup-python 构建。依赖更新通过可审阅 PR 进入。CodeQL、依赖审计与秘密扫描各自有独立结果。
 
 失败日志和覆盖率通过 artifact 上传。生成工作流文件不意味着远端已成功运行；仓库级 secret scanning、push protection、required checks 与分支保护必须在 GitHub 上实际检查。公开仓库不要上传本机扫描清单、环境变量、SQLite、账号、令牌或部署备份。
 

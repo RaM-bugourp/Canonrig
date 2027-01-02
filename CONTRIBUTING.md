@@ -24,6 +24,6 @@ Linux 上使用 `.venv/bin/python`，Windows 上使用 `.venv/Scripts/python.exe
 
 复用或贡献内容前请先阅读 LICENSE。新增工程材料的有限 MIT 授权不覆盖项目既有部分和上游案例。引入外部材料时记录来源和许可。源码 ZIP 可能包含被排除在授权外的 fixture，把它们打包进去不代表获得了其所有者的授权。不能因为仓库里存在 LICENSE 就宣称整个仓库是 MIT 许可。
 
-CI 在 pull_request 上运行，不使用仓库密钥，也没有写权限。不要为了执行贡献者代码而改成 pull_request_target。Action 的引用必须是完整的提交 SHA；工具压缩包必须固定版本并校验 SHA-256。合并前审查 Dependabot 对固定引用和锁文件的更新。
+CI 在 pull_request 上运行，不使用仓库密钥，也没有写权限。不要为了执行贡献者代码而改成 pull_request_target。Action 的引用必须是完整的提交 SHA；Runner 镜像显式固定版本，升级 Python 时先核对 `actions/python-versions` 清单里是否有对应平台的构建；工具压缩包必须固定版本并校验 SHA-256。合并前审查 Dependabot 对固定引用和锁文件的更新。
 
 发布是一次明确的 GitHub 操作：由有权限的维护者推送经过审查、并与项目元数据一致的 `v*` tag。release 工作流会先运行自己的门禁，再创建带自动生成说明、ZIP 和 SHA256SUMS 的 GitHub Release；它不会创建提交或 tag。验证一项贡献不需要在本地发布，也不需要对外发布到网络。分发归档前，维护者必须审查被排除内容的再分发权限。
