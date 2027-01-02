@@ -1,4 +1,4 @@
-﻿__pycache__/
+__pycache__/
 *.py[cod]
 .venv/
 venv/
@@ -6,3 +6,13 @@ venv/
 *.egg-info/
 build/
 dist/
+artifacts/
+.coverage
+.coverage.*
+coverage.xml
+htmlcov/
+.env
+.env.*
+!.env.example
+!**/ENV.example
+**/LOCAL-BINDINGS.local.md

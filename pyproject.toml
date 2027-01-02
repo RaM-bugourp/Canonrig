@@ -1,11 +1,31 @@
+[build-system]
+requires = ["setuptools==80.9.0", "wheel==0.45.1"]
+build-backend = "setuptools.build_meta"
+
 [project]
 name = "canonrig"
 version = "0.4.0"
-requires-python = ">=3.10"
+description = "Offline governance fixtures and workflow evidence"
+requires-python = "==3.11.9"
 dependencies = []
+
+[project.scripts]
+canonrig = "canonrig.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+include = ["canonrig*"]
+namespaces = false
+
+[tool.setuptools.package-data]
+canonrig = ["_templates/engineering/*", "_templates/engineering/**/*", "_templates/engineering/.*", "_templates/engineering/.github/workflows/*", "_templates/engineering/**/.*"]
 
 [tool.unittest]
 start-directory = "tests"
 
-[project.scripts]
-canonrig = "canonrig.cli:main"
+[tool.coverage.run]
+source = ["canonrig"]
+branch = true
+
+[tool.coverage.report]
+show_missing = true
