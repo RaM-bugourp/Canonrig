@@ -11,3 +11,35 @@
 - **验证命令与退出码**：
 - **证据位置**：
 - **限制 / NOT-RUN / 后续**：
+
+### 2026-12-31 — 可复现工程基础升级落地
+
+- **请求/目标**：按 `.workbench/plans/ENGINEERING-EVOLUTION.md` 落实可复现安装、固定依赖、Windows/Linux CI、官方测试与验收命令、全新 checkout 验证、字节与路径稳定性、开源设施，并以 `canonrig engineering init/check` 作为可复用框架。
+- **实际变更**：
+  - 安装：`pyproject.toml` 补 build backend、`requires-python == 3.11.9`、入口与模板 package-data；`requirements-{build,dev,security}.lock`；`scripts/bootstrap.py`。
+  - 验证：`scripts/test.py`、`scripts/verify.py`、`scripts/fresh_checkout.py`、`scripts/package.py`、`scripts/check_bytes.py`。
+  - 路径与字节：`src/canonrig/util.py` 严格相对路径与 NFC/casefold 比较键；`src/canonrig/snapshot.py` 成员预检、冲突与链接拒绝；`.gitattributes`、`.editorconfig`；`tests/test_portability.py`、`tests/test_bytes_policy.py`、`tests/test_engineering.py`。
+  - 框架：`src/canonrig/engineering.py`、`src/canonrig/_templates/engineering/`、`tests/test_engineering_scaffold.py`、CLI `engineering` 子命令。
+  - CI 与社区文件：`.github/workflows/{ci,security,release}.yml`、`.github/dependabot.yml`、issue/PR 模板、`.github/ACTION-PINS.md`、`LICENSE`、`CHANGELOG.md`、`CONTRIBUTING.md`、`SECURITY.md`。
+  - 文档：`docs/ENGINEERING.md`、`docs/PROFILE-EVIDENCE.md`、README 安装与验收章节。
+  - 既有 0.4 workflow 未提交改动保持原样，作为输入保留。
+- **验证命令与退出码**：官方命令为 `python scripts/bootstrap.py`、`python scripts/test.py --coverage`、`python scripts/verify.py --output artifacts/acceptance`、`python scripts/package.py --check --output artifacts/package`、`python scripts/fresh_checkout.py --output artifacts/fresh-checkout`。历史运行：2026-12-29 候选树 `90ee3fd9` 的 `core.autocrlf=false` 链路各阶段退出 0；`fresh_checkout.py --ref HEAD` 退出 1，原因是已提交的 `fa51a06` 没有 `scripts/bootstrap.py`，属预期边界。本条写入时最终树的复跑尚未执行，其结果只记录在本地忽略的 `artifacts/` 和当轮交付报告中，这里不预先声明结论。
+- **证据位置**：本地 `artifacts/` 与 `.venv/artifacts/`（Git 忽略）；本机盘点记录不进入仓库。
+- **限制 / NOT-RUN / 后续**：未提交、未 push、未 tag、未发布；远端 Actions、CodeQL、pip-audit、Gitleaks `NOT-RUN`；Linux/macOS、Docker 与 HTTPS 部署 `NOT-RUN`；许可证仅覆盖本轮原创增量。后续按主题拆分提交后运行 `scripts/fresh_checkout.py --ref HEAD`。
+
+### 2027-01-02 — 最终复跑、社区文件中文化与提交拆分
+
+- **请求/目标**：对最终候选树复跑官方链路；把英文社区文件改为中文；按安装、路径、CI、脚手架、文档拆分为中文说明的提交，既有 0.4 本地改动单独成一次提交。
+- **实际变更**：
+  - `scripts/bootstrap.py` 与生成器模板的 pip 调用增加 `-X utf8`，避免中文 Windows 上 pip 日志乱码。
+  - `docs/ENGINEERING.md` 补充项目内暂存目录、pip 缓存和默认输出位置。
+  - `CHANGELOG.md`、`CONTRIBUTING.md`、`SECURITY.md`、`.github/ACTION-PINS.md` 与 issue/PR 模板改为中文；`LICENSE` 保留英文原文。
+- **验证命令与退出码**（候选树 `e5537396`，Windows / CPython 3.11.9，2026-01-01 运行）：
+  - `python scripts/bootstrap.py` 退出 0。
+  - `python scripts/test.py --coverage` 退出 0：104 项测试、0 失败、0 错误、5 跳过，行覆盖率 82.2%。
+  - `python scripts/verify.py --output artifacts/acceptance` 退出 0：7 个阶段全部 PASS，突变 9/9，字节策略 98 个文件 0 错误。
+  - `python scripts/package.py --check` 退出 0：`canonrig-0.4.0.zip` SHA-256 为 `d0c811484554f4bbe303ebfa9e72c402e4157db712b2d70219189fca347ef5d3`（对应 `e5537396`），连续两次构建相同，解压后重打包逐字节一致。
+  - `python scripts/fresh_checkout.py` 退出 0：`core.autocrlf=false` 与 `true` 的真实 checkout 各自完成安装、测试、验收和冷包恢复，两边 ZIP 相同；未创建提交，真实 index 未改动。
+  - `canonrig engineering init/check` 在仓库外通过；生成的工程完成安装、4 项测试和验收。
+- **证据位置**：本地 `artifacts/` 与 `.venv/artifacts/`（Git 忽略）。
+- **限制 / NOT-RUN / 后续**：5 项跳过中 4 项因本机没有符号链接创建权限，1 项为需显式开启的联网集成。复跑时本机到大文件下载的链路不稳定，pip 的哈希校验拒绝了被截断的下载，安装验证使用了已校验的缓存。CLI 管道输出在非 UTF-8 区域设置下跟随系统代码页，尚未统一为 UTF-8。本条写入后的中文化文件和日志会改变树哈希，`--ref HEAD` 与远端 CI 的结论不在本条内声明，以提交后的实际运行记录为准。

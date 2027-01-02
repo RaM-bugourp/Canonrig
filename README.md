@@ -21,30 +21,25 @@ Canonrig 是一个离线、确定性的治理脚手架评估与持续优化基�
 
 ## 安装与源码运行
 
-要求 Python `>=3.10`，运行时依赖为空。
-
-从源码直接运行（仓库根目录）：
-
-```powershell
-# PowerShell
-$env:PYTHONPATH="src"
-python -m canonrig --help
-```
+官方可复现基线固定为 **CPython 3.11.9**，运行时依赖为空；构建和开发工具使用版本及 hash 锁。先在仓库根目录运行：
 
 ```sh
-# POSIX shell
-export PYTHONPATH=src
-python3 -m canonrig --help
+python scripts/bootstrap.py
 ```
 
-也可以安装本地项目，安装后使用 `canonrig` 命令：
+Windows 使用 `.venv/Scripts/python.exe`，Linux 使用 `.venv/bin/python`。可激活虚拟环境后执行下文命令，也可直接使用解释器完整路径。
 
 ```sh
-python -m pip install -e .
-canonrig --help
+python -I -m canonrig --help
+python scripts/test.py
+python scripts/verify.py --output artifacts/acceptance
+python scripts/fresh_checkout.py --output artifacts/fresh-checkout
+python scripts/package.py --check --output artifacts/package
 ```
 
-源码 checkout 的 `sitecustomize.py` 会帮助从仓库根目录导入 `src` 布局；显式设置 `PYTHONPATH` 最清楚，也适合复制到其他 shell。项目没有额外运行时依赖。
+bootstrap 在新虚拟环境中构建并安装真实 wheel；首次下载锁定工具需要包索引或匹配缓存。fresh checkout 默认验证当前候选源码树；提交后及 CI 用 `--ref HEAD` 验证实际提交。完整步骤、字节契约和边界见 [工程工作流](docs/ENGINEERING.md)，六项优先级见 [工程演进计划](.workbench/plans/ENGINEERING-EVOLUTION.md)。
+
+安装后的 `canonrig engineering init` 可生成同样具备安装、测试、验收和 Windows/Linux CI 的最小 Python 工程；`canonrig engineering check` 只读检查其工程基础。参数见 `canonrig engineering --help`。模板随 wheel 分发，可从仓库外使用。
 
 ## 五个 workflow 命令
 
@@ -203,9 +198,9 @@ rm -rf "$legacy"
 python scripts/verify.py
 ```
 
-本工作副本最近一次 `python scripts/verify.py` 的结果是：`PASS`，Python 3.11.9；61 tests，60 pass、1 skip（平台 symlink 不可用）；9 个 zone 全 PASS、score 100、mutation 9/9、promotion `ACCEPT`；workflow fixture `SUCCEEDED`，replay `SUCCEEDED`，workflow mutation kill `8/8`，workflow promotion `ACCEPT`。`verify.py` 会在运行时生成或刷新 `evidence/final-acceptance.json` 和 `evidence/FINAL-ACCEPTANCE.md`，并重新检查 workflow、mutation、promotion 与敏感信息扫描。
+当前验收在 `artifacts/acceptance` 保留机器结果和诊断，检查单测、字节策略、fixture workflow、mutation、promotion 与敏感信息 guard。它不覆盖 tracked examples 或历史 [`evidence/FINAL-ACCEPTANCE.md`](evidence/FINAL-ACCEPTANCE.md)。历史报告只说明当时源码和运行环境，不能替代本轮工程验收；测试数以本轮命令输出为准。
 
-已有验收记录还明确写出：真实 MCP/provider 连接、GUI/人工键盘、容量/负载、生产/部署、网络服务、Linux/macOS 动态执行均为 `NOT-RUN`。`NOT-RUN`、`UNKNOWN`、`BLOCKED` 和 `FAIL` 都不能写成 `PASS`；治理样本通过也不代表业务产品、provider、GUI、容量或生产通过。
+真实 MCP/provider、GUI/人工键盘、容量/负载与生产部署分别需要证据。Windows 本地命令通过不等于 Linux CI 通过；生成 CI 文件不等于远端运行成功。`NOT-RUN`、`UNKNOWN`、`BLOCKED` 和 `FAIL` 都不能写成 `PASS`。开源许可范围与第三方边界见 [LICENSE](LICENSE)，协作和发布流程见 [CONTRIBUTING](CONTRIBUTING.md)。
 
 ## 目录地图
 

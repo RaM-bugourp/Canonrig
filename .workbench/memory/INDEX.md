@@ -4,4 +4,4 @@
 
 | 项目/主题 | 页面 | 摘要 | last_verified |
 |---|---|---|---|
-| `<PROJECT>` | `projects/<PROJECT>.md` | `UNKNOWN` | `<YYYY-MM-DD>` |
+| Canonrig | `projects/PROJECT.md` | 工程基础升级已拆分为本地提交；远端 CI 以 Actions 记录为准，发布 `NOT-RUN` | `2027-01-02` |
