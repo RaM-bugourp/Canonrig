@@ -1,0 +1,29 @@
+name: 缺陷报告
+description: 报告可复现的 Canonrig 缺陷，请勿附带私有数据。
+title: '[缺陷] '
+body:
+  - type: input
+    id: revision
+    attributes:
+      label: 版本或提交
+      description: 请说明是未提交的工作树，还是已发布的产物。
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Python 版本与操作系统
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: 脱敏后的复现步骤
+      description: 命令、预期行为和实际结果。请去掉密钥和私有路径。
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: 验证证据与边界
+      description: 附上相关的脱敏摘要输出，并明确标出哪些是 NOT-RUN。

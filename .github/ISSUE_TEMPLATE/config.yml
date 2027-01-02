@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: 私密漏洞报告
+    url: https://github.com/RaM-bugourp/Canonrig/security/advisories/new
+    about: 如该渠道不可用，请在不泄露敏感细节的前提下请求私密联系方式。见 SECURITY.md。

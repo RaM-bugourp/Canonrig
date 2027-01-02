@@ -1,0 +1,33 @@
+# New and maintained source uses LF on every platform.
+* text=auto eol=lf
+
+# Historical governance and generated examples retain their original bytes.
+# Contracts are hashed from raw bytes by src/canonrig/contract.py.
+.workbench/** -text
+examples/** -text
+cases/** -text
+evidence/** -text
+vendor/** -text
+vendored/** -text
+frozen/** -text
+**/vendor/** -text
+**/vendored/** -text
+**/frozen/** -text
+
+# Archives and other binary payloads must never be normalized.
+*.zip binary
+*.gz binary
+*.tar binary
+*.7z binary
+*.pdf binary
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.ico binary
+*.woff binary
+*.woff2 binary
+*.pyc binary
+*.pyd binary
+*.exe binary
+*.dll binary
