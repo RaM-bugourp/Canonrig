@@ -29,8 +29,16 @@ def main(argv=None):
     wp=ws.add_parser("replay"); wp.add_argument("journal")
     wm=ws.add_parser("mutate"); wm.add_argument("case"); wm.add_argument("--output",required=True); wm.add_argument("--contracts-root"); wm.add_argument("--adapter",choices=("fixture","shadow"),default="fixture")
     wpr=ws.add_parser("promote"); wpr.add_argument("mutations"); wpr.add_argument("--case",required=True); wpr.add_argument("--journal",required=True); wpr.add_argument("--contracts-root")
+    engineering=s.add_parser("engineering"); engineering_commands=engineering.add_subparsers(dest="engineering_command",required=True)
+    engineering_init=engineering_commands.add_parser("init"); engineering_init.add_argument("destination"); engineering_init.add_argument("--name",default="example-project")
+    engineering_check=engineering_commands.add_parser("check"); engineering_check.add_argument("root")
     a=p.parse_args(argv)
     try:
+        if a.command=="engineering":
+            from .engineering import init, check
+            result=init(a.destination,a.name) if a.engineering_command=="init" else check(a.root)
+            _write(None,canonical_json(result))
+            return 0 if result["status"]=="PASS" else 2
         if a.command=="validate": load_manifest(a.manifest); _write(None,canonical_json({"status":"PASS","manifest":a.manifest}))
         elif a.command=="evaluate": _write(a.output,canonical_json(evaluate_case(a.manifest)))
         elif a.command=="mutate": _write(None,canonical_json({"status":"PASS","manifests":generate_mutations(a.manifest,a.output)}))

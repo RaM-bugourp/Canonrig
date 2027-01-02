@@ -1,0 +1,16 @@
+[build-system]
+requires = ["setuptools==80.9.0", "wheel==0.45.1"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "@@DIST@@"
+version = "0.1.0"
+description = "A minimal stdlib Python CLI"
+requires-python = "==3.11.9"
+dependencies = []
+
+[project.scripts]
+"@@DIST@@" = "@@PACKAGE@@.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
