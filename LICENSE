@@ -1,0 +1,70 @@
+Canonrig engineering additions: limited MIT grant and provenance boundary
+
+Copyright (c) 2026 Canonrig engineering-upgrade contributors
+
+Scope of this grant
+-------------------
+This MIT grant applies only to original engineering material newly contributed
+in the reproducible-engineering upgrade: .github/**, .gitattributes,
+.editorconfig, new engineering entries in .gitignore, scripts/check_bytes.py,
+tests/test_bytes_policy.py, and this upgrade's original engineering tooling,
+regression tests, dependency locks and contributor/security/release guidance.
+For files that existed before the upgrade, only original new contributions
+are covered, not the underlying pre-existing file. Authorship and boundaries
+are recorded by the upgrade diff and version-control history.
+
+This is not a repository-wide relicensing of Canonrig, Zone-Harness-Grid,
+third-party software, frozen cases, or the pre-existing local 0.4.0 work.
+The grant does not assert ownership of any upstream or third-party material.
+Existing copyright notices and any separately supplied license remain intact.
+
+MIT License (covered original engineering contributions only)
+------------------------------------------------------------
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of the covered software and associated documentation files (the "Software"),
+to deal in the Software without restriction, including without limitation
+the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or
+sell copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice, scope limitations, and this permission notice
+shall be included in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.
+
+Historical investigation and exclusions
+---------------------------------------
+The nine locally reachable commits from f6fd1aa through fa51a06 contain no
+LICENSE, COPYING or NOTICE file. The README at 02a5b83 explicitly states that
+no open-source license had been supplied and public visibility did not grant
+copying, modification or redistribution rights. This upgrade therefore does
+not infer a license for the historical project or its pre-existing changes.
+
+The case manifests introduced by Canonrig's replacement at 63d671b identify:
+
+* cases/framework-1.0.1/snapshot.zip: portable-framework-1.0.1-reference,
+  SHA-256 837ee41f255641cd6e58c5446c2bbb5f1c01c82b99fe3f3d1b47315bdfe9a863.
+  Its entries identify the historical portable governance framework.
+* cases/media-crossmodal/snapshot.zip: media-crossmodal-governance,
+  SHA-256 1afd8eef806e8f035645bd548dbdbf60443f3ddae40a0e773aedea1822497126.
+  Its entries identify an exported media-crossmodal project governance layer.
+
+Neither ZIP contains a LICENSE, COPYING, NOTICE or README granting a license.
+Their manifests and archive contents establish fixture provenance, not a
+third-party permission to redistribute. The cold-start case, all historical
+cases/**, examples/**, .workbench/**, existing evidence/release archives,
+pre-upgrade src/** and upstream-derived templates remain outside this grant.
+Obtain permission from the respective rights holders for uses requiring it.
+The historic Ram-AdminX field-trial account is provenance documentation only;
+it does not supply a license for Ram-AdminX or its dependencies.
+
+Dependencies installed by bootstrap retain their own licenses. Hash locks
+record exact distributions and do not change their licenses. Future imported
+or vendored material requires its own documented source and license; it is
+never implicitly covered by the limited grant above.
